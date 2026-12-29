@@ -1,0 +1,519 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Soft Signal</title>
+    <style>
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        background: #efe8d7;
+        font-family: Arial, Helvetica, sans-serif;
+        color: #292e2c;
+      }
+      main {
+        min-height: 100dvh;
+        display: flex;
+        flex-direction: column;
+        justify-content: center;
+        padding: clamp(16px, 5vmin, 58px);
+        background: linear-gradient(125deg, #fff9e9, #efe8d7 55%, #ded7c6);
+        --red: #ff705e;
+        --orange: #ff9c49;
+        --yellow: #ffcf56;
+        --green: #57c7ad;
+        --blue: #77b1ee;
+      }
+      .screen div,
+      .switches {
+        display: flex;
+        align-items: center;
+      }
+      .panel {
+        display: grid;
+        grid-template-columns: 1fr 30%;
+        gap: clamp(16px, 3vw, 34px);
+        align-items: center;
+      }
+      .screen {
+        color: #b6ffd5;
+        background: linear-gradient(150deg, #294b41, #142721 72%);
+        padding: 14px 18px;
+        border-radius: 14px;
+        border: 7px solid #343735;
+        min-width: 0;
+        box-shadow:
+          0 2px 2px #fff,
+          inset 0 3px 9px #000b,
+          0 -2px 2px #797466;
+        font:
+          bold clamp(18px, 3vw, 26px) / 1.2 Consolas,
+          'Courier New',
+          monospace;
+        text-shadow: 0 0 6px #74f5a277;
+      }
+      .screen div {
+        justify-content: space-between;
+      }
+      .screen small {
+        font-size: 0.76em;
+      }
+      canvas {
+        display: block;
+        width: 100%;
+
+        margin: 7px 0;
+      }
+      #steps {
+        display: grid;
+        grid-template-columns: repeat(8, 1fr);
+        gap: 5px;
+      }
+      #steps i {
+        background: #436458;
+        height: 8px;
+      }
+      #steps i.pending {
+        background: transparent;
+        border: 1px solid currentColor;
+      }
+      #steps i.done {
+        background: currentColor;
+        box-shadow: 0 0 4px #a0ffbb88;
+      }
+      .switches {
+        flex-wrap: wrap;
+        justify-content: space-between;
+        gap: 16px 0;
+      }
+      button {
+        appearance: none;
+        cursor: pointer;
+        touch-action: manipulation;
+        user-select: none;
+        -webkit-tap-highlight-color: transparent;
+        font:
+          bold clamp(14px, 1.9vw, 16px) Arial,
+          sans-serif;
+        color: #222824;
+        background: linear-gradient(#fff5, #fff0 20%, #0001), var(--key, #fff8e6);
+        border: 0;
+        border-radius: 10px;
+        box-shadow:
+          inset 0 2px 2px #fffa,
+          inset 0 -2px 3px #0002,
+          0 5px var(--side, #a69e8c),
+          0 6px 0 2px #4c493f,
+          0 1px 0 2px #4c493f,
+          0 8px 5px #55452e77;
+        height: 46px;
+        width: 47%;
+        transition:
+          transform 60ms,
+          filter 60ms;
+      }
+      button:focus-visible {
+        outline: 3px solid #1944ba;
+        outline-offset: 4px;
+      }
+      button:enabled:active {
+        transform: translateY(4px);
+      }
+      @media (hover: hover) {
+        button:enabled:hover {
+          filter: brightness(1.06);
+        }
+      }
+      button:disabled {
+        cursor: default;
+      }
+      #play {
+        width: 100%;
+        --key: #3a403e;
+        --side: #191f1d;
+        color: #fff9e6;
+        font-size: clamp(19px, 2.7vw, 24px);
+        height: 57px;
+      }
+      #play:disabled {
+        color: #c3ccc3;
+      }
+      p {
+        text-align: center;
+        margin: 26px 0 19px;
+        font-size: clamp(15px, 2vw, 18px);
+        line-height: 1.35;
+      }
+      .keys {
+        background: #242521;
+        border-radius: 18px;
+        padding: 8px 8px 20px;
+        display: flex;
+        gap: 6px;
+        box-shadow:
+          0 2px 2px #fff,
+          0 -1px 3px #797464,
+          inset 0 3px 6px #000b;
+      }
+      .keys button {
+        flex: 1;
+        padding: 0;
+        display: grid;
+        justify-items: center;
+        align-content: space-between;
+
+        padding-block: clamp(16px, 3vh, 28px);
+        font:
+          900 clamp(22px, 4vw, 36px) Arial,
+          sans-serif;
+        background:
+          linear-gradient(92deg, #fff1, transparent 6%, #fff2 76%, #0001),
+          linear-gradient(#0002, transparent 9%, #fff2 90%, #fff0), var(--key);
+        box-shadow:
+          inset 1px 2px 3px #fffb,
+          inset -1px -3px 4px #0003,
+          0 12px var(--side);
+      }
+      .keys button::before {
+        content: '';
+        height: clamp(10px, 1.5vw, 14px);
+        aspect-ratio: 1;
+        border-radius: 50%;
+        box-shadow:
+          inset 1px 2px 3px #0009,
+          0 1px 1px #fff9;
+        background: #27292699;
+      }
+      .keys button.lit {
+        transform: translateY(9px);
+        filter: brightness(1.16);
+        box-shadow:
+          inset 0 0 25px #fffff2,
+          0 3px var(--side);
+      }
+      .keys button.lit::before {
+        background: white;
+        box-shadow: 0 0 13px 6px white;
+      }
+      .keys button:nth-child(1) {
+        --key: var(--red);
+        --side: #b13f33;
+      }
+      .keys button:nth-child(2) {
+        --key: var(--orange);
+        --side: #bc632d;
+      }
+      .keys button:nth-child(3) {
+        --key: var(--yellow);
+        --side: #bb892a;
+      }
+      .keys button:nth-child(4) {
+        --key: var(--green);
+        --side: #308878;
+      }
+      .keys button:nth-child(5) {
+        --key: var(--blue);
+        --side: #4473a4;
+      }
+      @media (max-width: 620px) {
+        .panel {
+          grid-template-columns: 100%;
+          gap: 14px;
+        }
+        .switches {
+          flex-wrap: nowrap;
+          gap: 10px;
+        }
+        .switches button,
+        #play {
+          height: 45px;
+          padding: 0;
+          width: 29%;
+        }
+        #play {
+          width: 42%;
+          font-size: 16px;
+        }
+        .screen {
+          padding: 10px 12px;
+        }
+
+        .keys {
+          gap: 4px;
+          padding: 5px 5px 17px;
+          border-radius: 13px;
+        }
+
+        p {
+          margin: 21px auto 13px;
+          text-wrap: balance;
+        }
+      }
+      @media (max-height: 680px) and (min-width: 621px) {
+        main {
+          padding-block: 22px;
+        }
+      }
+      @media (max-height: 560px) and (min-width: 621px) {
+        .screen {
+          padding: 7px 12px;
+          font-size: 18px;
+        }
+
+        .switches button,
+        #play {
+          height: 38px;
+          font-size: 15px;
+        }
+        p {
+          margin: 15px 0 10px;
+        }
+        .keys button {
+          padding-block: 10px;
+          font-size: 23px;
+        }
+      }
+      @media (prefers-reduced-motion: reduce) {
+        button {
+          transition: none;
+        }
+      }
+      .keys {
+        flex: 1;
+        max-height: 58dvh;
+      }
+      .keys button {
+        height: auto;
+        min-height: 20dvh;
+        font-size: clamp(21px, 4vw, 58px);
+      }
+      canvas {
+        height: clamp(52px, 12dvh, 160px);
+      }
+      @media (min-width: 621px) {
+        .switches button {
+          height: clamp(46px, 7dvh, 82px);
+        }
+        #play {
+          height: clamp(52px, 10dvh, 100px);
+        }
+      }
+      @media (max-height: 560px) {
+        main {
+          padding: 16px;
+        }
+        canvas {
+          height: 32px;
+        }
+        .keys button {
+          min-height: 60px;
+        }
+        .switches button,
+        #play {
+          height: 38px;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <section class="panel" aria-label="Playback">
+        <div class="screen">
+          <div role="status"><span id="status">Ready</span><small id="count">0 / 8</small></div>
+          <canvas width="960" height="120" aria-hidden="true"></canvas>
+          <div id="steps" aria-hidden="true"></div>
+        </div>
+        <div class="switches">
+          <button id="play">Start</button>
+          <button id="reset">Restart</button>
+          <button id="mute">Mute</button>
+        </div>
+      </section>
+      <p>Repeat the notes in order.</p>
+      <div class="keys" role="group" aria-label="Play with the letter keys or tap">
+        <button>A</button><button>S</button><button>D</button><button>F</button><button>G</button>
+      </div>
+    </main>
+    <script>
+      'use strict';
+      const find = (query) => document.querySelector(query);
+      const keys = [...document.querySelectorAll('.keys button')];
+      const play = find('#play'),
+        mute = find('#mute'),
+        statusText = find('#status');
+      const target = 8;
+      const steps = Array.from({ length: target }, () =>
+        find('#steps').appendChild(document.createElement('i')),
+      );
+      const canvas = find('canvas'),
+        ctx = canvas.getContext('2d');
+      const frequencies = [261.63, 293.66, 329.63, 392, 440];
+      let audio,
+        master,
+        muted = false,
+        phrase = [],
+        phase = 'ready',
+        position = 0;
+      let timer, flashTimer;
+
+      function drawWave(note = -1) {
+        ctx.clearRect(0, 0, 960, 120);
+        ctx.strokeStyle = '#b7fed444';
+        ctx.beginPath();
+        for (let x = 0; x <= 960; x += 24) {
+          ctx.moveTo(x, 54);
+          ctx.lineTo(x, 66);
+        }
+        ctx.stroke();
+        ctx.beginPath();
+        for (let x = 0; x <= 960; x++) {
+          const t = x / 960,
+            angle = t * Math.PI * 2 * (note < 0 ? 5 : frequencies[note] / 46);
+          const strength = note < 0 ? Math.sin(t * Math.PI) ** 2 : 0.96;
+          ctx.lineTo(x, 60 - strength * (42 * Math.sin(angle) + 12 * Math.sin(angle * 2)));
+        }
+        ctx.strokeStyle = '#acffd0';
+        ctx.lineWidth = 4;
+        ctx.stroke();
+      }
+      drawWave();
+      function enableSound() {
+        const Audio = window.AudioContext || window.webkitAudioContext;
+        if (!Audio || muted) return;
+        if (!audio) {
+          audio = new Audio();
+          master = audio.createGain();
+          master.connect(audio.destination);
+        }
+        if (audio.state === 'suspended') audio.resume().catch(() => {});
+      }
+      function tone(note) {
+        if (!audio || muted) return;
+        const now = audio.currentTime;
+        for (const [multiple, volume] of [
+          [1, 0.2],
+          [2, 0.06],
+          [3, 0.02],
+        ]) {
+          const osc = audio.createOscillator(),
+            envelope = audio.createGain();
+          osc.frequency.value = frequencies[note] * multiple;
+          envelope.gain.setValueAtTime(0, now);
+          envelope.gain.linearRampToValueAtTime(volume, now + 0.014);
+          envelope.gain.exponentialRampToValueAtTime(0.0001, now + 0.65);
+          osc.connect(envelope).connect(master);
+          osc.start(now);
+          osc.stop(now + 0.66);
+        }
+      }
+      function release() {
+        clearTimeout(flashTimer);
+        keys.forEach((key) => key.classList.remove('lit'));
+        drawWave();
+      }
+      function flash(note, duration) {
+        release();
+        keys[note].classList.add('lit');
+        drawWave(note);
+        tone(note);
+        flashTimer = setTimeout(release, duration);
+      }
+      function show(next, text, amount, action) {
+        phase = next;
+        statusText.textContent = text;
+        find('#count').textContent = amount + ' / ' + target;
+        play.disabled = !action;
+        play.textContent = action || 'Replay';
+        steps.forEach(
+          (step, i) => (step.className = i < amount ? 'done' : i < phrase.length ? 'pending' : ''),
+        );
+      }
+      function listen() {
+        clearTimeout(timer);
+        release();
+        position = 0;
+        let index = 0;
+        show('listen', 'Listen', 0);
+        function beat() {
+          if (index === phrase.length) {
+            show('answer', 'Your turn', 0, 'Replay');
+            return;
+          }
+          const note = phrase[index++];
+          flash(note, 385);
+          show('listen', 'Listen · ' + keys[note].textContent, index);
+          timer = setTimeout(beat, 590);
+        }
+        timer = setTimeout(beat, 360);
+      }
+      function addNote() {
+        let note;
+        do {
+          note = Math.floor(Math.random() * keys.length);
+        } while (note === phrase.at(-1));
+        phrase.push(note);
+      }
+      function start() {
+        enableSound();
+        phrase = [];
+        addNote();
+        addNote();
+        listen();
+      }
+      function press(note) {
+        if (!['ready', 'answer', 'win'].includes(phase)) return;
+        enableSound();
+        flash(note, 205);
+        if (phase !== 'answer') return;
+        if (note !== phrase[position]) {
+          show('miss', 'Missed · ' + keys[phrase[position]].textContent, position, 'Try again');
+          return;
+        }
+        position++;
+        if (position < phrase.length) show('answer', 'Your turn', position, 'Replay');
+        else if (position === target) show('win', 'You won!', target, 'Play again');
+        else {
+          show('next', 'Correct!', position);
+          timer = setTimeout(() => {
+            addNote();
+            listen();
+          }, 830);
+        }
+      }
+      play.onclick = () => {
+        if (phase === 'ready' || phase === 'win') start();
+        else {
+          enableSound();
+          listen();
+        }
+      };
+      find('#reset').onclick = start;
+      mute.onclick = () => {
+        muted = !muted;
+        mute.textContent = muted ? 'Unmute' : 'Mute';
+        enableSound();
+        if (master) master.gain.setTargetAtTime(muted ? 0 : 1, audio.currentTime, 0.01);
+      };
+      keys.forEach((key, note) => {
+        key.onpointerdown = (e) => {
+          if (e.button === 0) press(note);
+        };
+        key.onclick = (e) => {
+          if (!e.detail) press(note);
+        };
+      });
+      document.addEventListener('keydown', (e) => {
+        if (e.repeat || e.altKey || e.ctrlKey || e.metaKey) return;
+        const note = 'asdfg'.indexOf(e.key.toLowerCase());
+        if (note >= 0) press(note);
+        else if ((e.key === 'Enter' || e.key === ' ') && e.target === document.body) {
+          e.preventDefault();
+          play.click();
+        }
+      });
+    </script>
+  </body>
+</html>
